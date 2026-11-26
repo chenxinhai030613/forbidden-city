@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><body style="margin:0;overflow:hidden;background:#123">
+<script src="../vendor/three.min.js"></script>
+<script>
+const r=new THREE.WebGLRenderer({antialias:true});r.setSize(innerWidth,innerHeight);
+r.outputEncoding=THREE.sRGBEncoding; document.body.appendChild(r.domElement);
+const s=new THREE.Scene(); s.background=new THREE.Color(0x1b2b45);
+const cam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,1000); cam.position.set(4,3,6); cam.lookAt(0,0,0);
+s.add(new THREE.HemisphereLight(0xcfe4ff,0x30261c,1.1));
+const d=new THREE.DirectionalLight(0xffe6b0,2.2); d.position.set(5,8,3); s.add(d);
+const g=new THREE.Mesh(new THREE.TorusKnotGeometry(1.1,.35,180,32), new THREE.MeshStandardMaterial({color:0xd4a017,metalness:.85,roughness:.25}));
+s.add(g);
+const t=new THREE.Mesh(new THREE.BoxGeometry(20,.1,20), new THREE.MeshStandardMaterial({color:0x777777,roughness:.9})); t.position.y=-2; s.add(t);
+r.render(s,cam);
+window.__INFO = JSON.stringify({rev: THREE.REVISION, tris: r.info.render.triangles, calls: r.info.render.calls});
+document.title='WEBGL_OK';
+</script></body></html>
+

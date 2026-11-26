@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>紫禁城 · 三维复原 | The Forbidden City in 3D</title>
+<style>
+  :root{
+    --gold:#c9a24a; --gold-bright:#e8c46a; --ink:#0b0d10; --red:#8f2b21;
+    --paper:#efe7d6;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#07090c;
+    font-family:"Noto Serif SC","Songti SC","SimSun",Georgia,serif;color:#e9e2d2}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+
+  /* ---------- 启动画面 ---------- */
+  #boot{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(120% 120% at 50% 0%,#1a2230 0%,#0a0c0f 55%,#050607 100%);
+    transition:opacity .9s ease}
+  #boot.hide{opacity:0;pointer-events:none}
+  #boot .seal{width:74px;height:74px;border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;
+    color:var(--gold);font-size:30px;letter-spacing:.1em;font-weight:700;margin-bottom:26px;
+    box-shadow:0 0 0 6px rgba(201,162,74,.08), 0 0 40px rgba(201,162,74,.18);position:relative}
+  #boot .seal::after{content:"";position:absolute;inset:5px;border:1px solid rgba(201,162,74,.45)}
+  #boot h1{margin:0;font-size:40px;font-weight:700;letter-spacing:.42em;text-indent:.42em;
+    background:linear-gradient(180deg,#fff8e3 0%,#e8c46a 55%,#a97c22 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  #boot .en{margin-top:10px;font-size:12px;letter-spacing:.36em;color:#8c8677;text-transform:uppercase}
+  #boot .bar{width:300px;height:2px;background:rgba(201,162,74,.18);margin-top:34px;position:relative;overflow:hidden}
+  #boot .bar i{position:absolute;left:0;top:0;height:100%;width:0%;
+    background:linear-gradient(90deg,#8a6820,#e8c46a);transition:width .35s ease}
+  #boot .tip{margin-top:16px;font-size:12px;color:#7d7768;letter-spacing:.24em;min-height:18px}
+  #boot .cred{margin-top:44px;font-size:11px;color:#565248;letter-spacing:.3em}
+
+  /* ---------- 顶层 HUD ---------- */
+  #hud{position:fixed;inset:0;z-index:20;pointer-events:none;opacity:0;transition:opacity 1s ease}
+  #hud.on{opacity:1}
+  .hud-title{position:absolute;left:26px;top:22px;pointer-events:none}
+  .hud-title h2{margin:0;font-size:20px;font-weight:700;letter-spacing:.34em;color:#f3ead6;text-shadow:0 2px 14px rgba(0,0,0,.7)}
+  .hud-title p{margin:6px 0 0;font-size:10.5px;letter-spacing:.34em;color:rgba(233,226,210,.52);text-transform:uppercase}
+  #fps{position:absolute;right:20px;top:20px;font-family:ui-monospace,Consolas,monospace;font-size:11px;
+    color:rgba(233,226,210,.45);letter-spacing:.08em}
+  #compass{position:absolute;right:22px;top:44px;width:64px;height:64px;opacity:.6}
+
+  /* 视角条 */
+  #views{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;gap:6px;
+    pointer-events:auto;background:rgba(10,12,15,.42);backdrop-filter:blur(10px);
+    border:1px solid rgba(201,162,74,.22);padding:6px;border-radius:2px}
+  #views button{background:transparent;border:0;color:#cfc6b2;font-family:inherit;font-size:12.5px;
+    letter-spacing:.16em;padding:8px 13px;cursor:pointer;transition:.2s;white-space:nowrap}
+  #views button:hover{color:#fff2cf;background:rgba(201,162,74,.12)}
+  #views button.on{color:#1a1208;background:linear-gradient(180deg,#e8c46a,#c9a24a)}
+
+  /* 右侧控制面板 */
+  #panel{position:absolute;right:22px;bottom:26px;pointer-events:auto;
+    background:rgba(10,12,15,.42);backdrop-filter:blur(10px);border:1px solid rgba(201,162,74,.2);
+    padding:13px 16px 12px;width:212px;border-radius:2px}
+  #panel .row{display:flex;align-items:center;justify-content:space-between;margin:7px 0;font-size:12px;
+    color:rgba(233,226,210,.72);letter-spacing:.12em}
+  #panel .row b{font-weight:400;color:var(--gold-bright);font-size:11px;letter-spacing:.06em}
+  #panel input[type=range]{width:100%;accent-color:#c9a24a;height:2px;margin:4px 0 2px}
+  #panel .lbl{font-size:10px;color:rgba(233,226,210,.38);letter-spacing:.2em;margin-top:4px}
+  #panel button.tg{background:rgba(201,162,74,.08);border:1px solid rgba(201,162,74,.25);color:#cfc6b2;
+    font-family:inherit;font-size:11px;letter-spacing:.12em;padding:4px 9px;cursor:pointer;border-radius:2px}
+  #panel button.tg.on{background:linear-gradient(180deg,#e8c46a,#c9a24a);color:#1a1208;border-color:#e8c46a}
+
+  /* 信息卡 */
+  #card{position:absolute;right:22px;top:96px;width:264px;pointer-events:auto;
+    background:linear-gradient(180deg,rgba(14,17,21,.86),rgba(10,12,15,.92));
+    backdrop-filter:blur(10px);border:1px solid rgba(201,162,74,.28);border-top:2px solid var(--gold);
+    padding:16px 18px;opacity:0;transform:translateY(-8px);transition:.35s ease;border-radius:2px}
+  #card.on{opacity:1;transform:none}
+  #card h3{margin:0 0 4px;font-size:18px;letter-spacing:.2em;color:#f3e5c2}
+  #card .en{font-size:9.5px;letter-spacing:.22em;color:#7f7a6c;text-transform:uppercase;margin-bottom:9px}
+  #card p{margin:0;font-size:12px;line-height:1.85;color:rgba(233,226,210,.72);letter-spacing:.04em}
+  #card .close{position:absolute;right:10px;top:8px;cursor:pointer;color:#8d8677;font-size:15px;line-height:1}
+
+  /* 提示 */
+  #hint{position:absolute;left:26px;bottom:26px;font-size:11px;color:rgba(233,226,210,.4);
+    letter-spacing:.14em;line-height:1.9;pointer-events:none}
+  #hint b{color:rgba(233,226,210,.62);font-weight:400}
+  #tipbar{position:absolute;left:50%;top:22px;transform:translateX(-50%);font-size:11.5px;letter-spacing:.24em;
+    color:rgba(233,226,210,.55);opacity:0;transition:.6s}
+  #tipbar.on{opacity:1}
+
+  /* 热点标签 */
+  .hot{position:absolute;pointer-events:auto;cursor:pointer;transform:translate(-50%,-50%);
+    display:flex;align-items:center;gap:7px;opacity:0;transition:opacity .5s}
+  .hot.on{opacity:1}
+  .hot i{width:5px;height:5px;border-radius:50%;background:var(--gold-bright);
+    box-shadow:0 0 0 4px rgba(232,196,106,.16),0 0 12px rgba(232,196,106,.8);display:block}
+  .hot span{font-size:11px;letter-spacing:.2em;color:rgba(255,246,224,.9);white-space:nowrap;
+    background:rgba(10,12,15,.42);padding:3px 8px;border:1px solid rgba(201,162,74,.24);backdrop-filter:blur(6px)}
+  .hot:hover span{background:rgba(201,162,74,.9);color:#1a1208;border-color:var(--gold-bright)}
+  #labels{position:absolute;inset:0;pointer-events:none}
+  #labels .hot{pointer-events:auto}
+
+  /* 电影感暗角与色调 */
+  #vignette{position:fixed;inset:0;z-index:15;pointer-events:none;
+    background:radial-gradient(120% 90% at 50% 45%, rgba(0,0,0,0) 42%, rgba(6,8,12,.22) 78%, rgba(4,6,9,.52) 100%);
+    mix-blend-mode:multiply}
+  #grade{position:fixed;inset:0;z-index:14;pointer-events:none;
+    background:linear-gradient(180deg, rgba(255,214,160,.05) 0%, rgba(0,0,0,0) 32%, rgba(20,26,40,.07) 100%)}
+  #err{position:fixed;left:12px;bottom:12px;z-index:99;color:#ff9b9b;font:11px/1.5 ui-monospace,monospace;
+    white-space:pre-wrap;max-width:70vw;display:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="labels"></div>
+<div id="grade"></div>
+<div id="vignette"></div>
+
+<div id="hud">
+  <div class="hud-title">
+    <h2>紫禁城</h2>
+    <p>The Forbidden City · 三维复原</p>
+  </div>
+  <div id="fps"></div>
+  <svg id="compass" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(201,162,74,.35)" stroke-width="1"/>
+    <circle cx="50" cy="50" r="2.4" fill="#c9a24a"/>
+    <path d="M50 10 L54 26 L50 22 L46 26 Z" fill="#c9a24a"/>
+    <text x="50" y="96" text-anchor="middle" font-size="10" fill="rgba(201,162,74,.7)" font-family="serif">N</text>
+  </svg>
+  <div id="views">
+    <button data-view="axis">中轴全景</button>
+    <button data-view="taihe">太和殿</button>
+    <button data-view="jiao">角楼</button>
+    <button data-view="aerial">鸟瞰紫禁</button>
+    <button data-view="garden">御花园</button>
+    <button data-view="wumen">午门</button>
+  </div>
+  <div id="panel">
+    <div class="row"><span>时辰</span><b id="todLabel">黄昏</b></div>
+    <input id="tod" type="range" min="0" max="1000" value="725" />
+    <div class="lbl">TIME OF DAY</div>
+    <div class="row" style="margin-top:12px">
+      <span>自动巡游</span><button class="tg" id="tourBtn">开启</button>
+    </div>
+    <div class="row">
+      <span>建筑标注</span><button class="tg" id="labelBtn">开启</button>
+    </div>
+    <div class="row">
+      <span>云影</span><button class="tg on" id="cloudBtn">开启</button>
+    </div>
+  </div>
+  <div id="card">
+    <div class="close" id="cardClose">×</div>
+    <h3 id="cardName"></h3>
+    <div class="en" id="cardEn"></div>
+    <p id="cardDesc"></p>
+  </div>
+  <div id="hint">
+    <b>拖拽</b> 旋转 · <b>滚轮</b> 缩放 · <b>右键拖拽</b> 平移<br/>
+    <b>点击</b> 建筑标注查看说明
+  </div>
+  <div id="tipbar"></div>
+</div>
+
+<div id="boot">
+  <div class="seal">紫禁</div>
+  <h1>紫禁城</h1>
+  <div class="en">The Forbidden City · 3D Reconstruction</div>
+  <div class="bar"><i id="bootbar"></i></div>
+  <div class="tip" id="boottip">正在筹备木石…</div>
+  <div class="cred">程序化生成 · 无外部素材 · WebGL</div>
+</div>
+<div id="err"></div>
+
+<script>window.__ERR=[];window.addEventListener('error',function(e){window.__ERR.push((e.error&&e.error.stack)||e.message);});</script>
+<script src="vendor/three.min.js"></script>
+<script src="src/core.js"></script>
+<script src="src/arch.js"></script>
+<script src="src/env.js"></script>
+<script src="src/outercourt.js"></script>
+<script src="src/innercourt.js"></script>
+<script src="src/citadel.js"></script>
+<script src="src/props.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
+

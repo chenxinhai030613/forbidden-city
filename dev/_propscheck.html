@@ -1,0 +1,60 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>全区域集成自检</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#0b0d10}#hud{position:fixed;left:10px;bottom:10px;color:#9fe;font:12px/1.5 monospace;background:rgba(0,0,0,.5);padding:6px 8px;z-index:9;white-space:pre;max-width:80vw}</style></head>
+<body>
+<script>window.__ERR=[];window.addEventListener("error",function(e){window.__ERR.push((e.error&&e.error.stack)||e.message);});</script>
+<script src="../vendor/three.min.js"></script>
+<script src="../src/core.js"></script>
+<script src="../src/arch.js"></script>
+<script src="../src/outercourt.js"></script>
+<script src="../src/innercourt.js"></script>
+<script src="../src/citadel.js"></script>
+<script src="../src/props.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const num = (k, d) => q.has(k) ? parseFloat(q.get(k)) : d;
+const r = new THREE.WebGLRenderer({ antialias: true });
+r.setSize(innerWidth, innerHeight); r.setPixelRatio(1);
+r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping;
+r.toneMappingExposure = num('exp', 0.95);
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(r.domElement);
+const sc = new THREE.Scene();
+const skyC = new THREE.Color(q.get('sky') || '#b6cfe2'); sc.background = skyC;
+sc.fog = new THREE.Fog(skyC, num('fogNear', 1200), num('fogFar', 5200));
+const cam = new THREE.PerspectiveCamera(num('fov', 38), innerWidth/innerHeight, 0.6, 9000);
+const fmt = new THREE.Vector3(num('tx', 0), num('ty', 8), num('tz', 100));
+const az = num('az', 30)*Math.PI/180, el = num('el', 15)*Math.PI/180, dist = num('dist', 300);
+cam.position.set(fmt.x + Math.sin(az)*Math.cos(el)*dist, fmt.y + Math.sin(el)*dist, fmt.z + Math.cos(az)*Math.cos(el)*dist);
+cam.lookAt(fmt);
+sc.add(new THREE.HemisphereLight(0xd2e3f5, 0x4c4034, num('hemi', 0.62)));
+const sunAz = num('sunaz', 225)*Math.PI/180, sunEl = num('sunel', 32)*Math.PI/180;
+const sun = new THREE.DirectionalLight(0xffe2b8, num('sun', 2.1));
+sun.position.set(Math.sin(sunAz)*900, Math.sin(sunEl)*900, Math.cos(sunAz)*900);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+const S = num('shadowExt', 420);
+Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 100, far: 2600 });
+sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.8;
+sc.add(sun);
+sc.add(new THREE.AmbientLight(0xffe0c0, 0.12));
+const gm = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), FC.mats.get('ground'));
+gm.rotation.x = -Math.PI/2; gm.receiveShadow = true; sc.add(gm);
+
+const order = (q.get('areas') || 'citadel,outercourt,innercourt,props').split(',');
+const t0 = performance.now();
+let hotspots = [];
+for (const key of order) {
+  try {
+    const area = FC.areas && FC.areas[key];
+    if (!area) throw new Error('未找到区域: ' + key);
+    const batch = new FC.Batch();
+    const list = area.build({ batch, scene: sc, L: FC.L, P: FC.P, mats: FC.mats, tex: FC.tex, arch: FC.arch, util: FC.util, rr: FC.rr, rng: FC.rng }) || [];
+    hotspots = hotspots.concat(list);
+    batch.finish(sc);
+  } catch (e) { window.__ERR.push(key + ': ' + (e.stack || String(e))); }
+}
+const ms = Math.round(performance.now() - t0);
+r.render(sc, cam);
+const info = { areas: order.join(','), tris: r.info.render.triangles, calls: r.info.render.calls, ms, hotspots: hotspots.length, err: window.__ERR };
+const hud = document.createElement('div'); hud.id = 'hud'; hud.textContent = JSON.stringify(info); document.body.appendChild(hud);
+window.__INFO = JSON.stringify(info);
+</script></body></html>

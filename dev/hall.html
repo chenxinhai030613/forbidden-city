@@ -1,0 +1,75 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;background:#0b0d10}#hud{position:fixed;left:10px;top:10px;color:#fff;font:12px/1.5 monospace;background:rgba(0,0,0,.45);padding:8px;z-index:9;white-space:pre}</style></head>
+<body>
+<script>window.__ERR=[];window.addEventListener("error",function(e){window.__ERR.push((e.error&&e.error.stack)||e.message);});</script><script src="../vendor/three.min.js"></script>
+<script src="../src/core.js"></script>
+<script src="../src/arch.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const num = (k, d) => q.has(k) ? parseFloat(q.get(k)) : d;
+const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+r.setSize(innerWidth, innerHeight); r.setPixelRatio(1);
+r.outputEncoding = THREE.sRGBEncoding;
+r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(r.domElement);
+const sc = new THREE.Scene();
+const skyC = new THREE.Color(q.get('sky') || '#b9d0e2');
+sc.background = skyC;
+sc.fog = new THREE.Fog(skyC, 300, 1400);
+const cam = new THREE.PerspectiveCamera(num('fov', 38), innerWidth / innerHeight, 1, 6000);
+const fmt = new THREE.Vector3(num('tx', 0), num('ty', 18), num('tz', 70));
+const az = num('az', 38) * Math.PI / 180, el = num('el', 16) * Math.PI / 180, dist = num('dist', 200);
+cam.position.set(fmt.x + Math.sin(az) * Math.cos(el) * dist, fmt.y + Math.sin(el) * dist, fmt.z + Math.cos(az) * Math.cos(el) * dist);
+cam.lookAt(fmt);
+sc.add(new THREE.HemisphereLight(0xd7e6f5, 0x4a3d30, 0.62));
+const sunAz = num('sunaz', 225) * Math.PI / 180, sunEl = num('sunel', 28) * Math.PI / 180;
+const sun = new THREE.DirectionalLight(0xffe0b0, 2.35);
+sun.position.set(Math.sin(sunAz) * Math.cos(sunEl) * 800, Math.sin(sunEl) * 800, Math.cos(sunAz) * Math.cos(sunEl) * 800);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+const sc2 = 160; sun.shadow.camera.left = -sc2; sun.shadow.camera.right = sc2; sun.shadow.camera.top = sc2; sun.shadow.camera.bottom = -sc2;
+sun.shadow.camera.near = 300; sun.shadow.camera.far = 1400; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+sc.add(sun);
+const amb = new THREE.AmbientLight(0xffd8a8, 0.15); sc.add(amb);
+
+// ground
+const gm = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), FC.mats.get('ground'));
+gm.rotation.x = -Math.PI / 2; gm.receiveShadow = true; sc.add(gm);
+
+const t0 = performance.now(); try {
+const batch = new FC.Batch();
+// 三台
+FC.arch.terrace({ batch, x: 0, z: 66, w: 130, d: 128, h: 8.1, tiers: 3, y0: 0, inset: 4.2, stairW: 30 });
+// 太和殿
+FC.arch.hall({
+  batch, x: 0, z: 88, baseY: 8.1, plinthH: 0.9, w: 60, d: 33, bays: 11, depthBays: 5,
+  bodyH: 10.5, overhang: 2.7, doubleEave: true, style: 'hip', roofRise: 12.7,
+  lowRise: 4.2, wrapH: 1.1, upRise: 7.1, plaque: '太和殿', beasts: 9,
+  chishouScale: 1.6, colR: 0.46, doorH: 7.4,
+});
+// 中和殿
+FC.arch.hall({
+  batch, x: 0, z: 55, baseY: 8.1, plinthH: 1.5, w: 24.5, d: 24.5, bays: 5, depthBays: 5,
+  bodyH: 8.6, overhang: 2.3, style: 'pyramid', roofRise: 9.4, plaque: '中和殿',
+  beasts: 4, colR: 0.4, doorH: 5.8, chishouScale: 0.8,
+});
+// 保和殿
+FC.arch.hall({
+  batch, x: 0, z: 24, baseY: 8.1, plinthH: 1.2, w: 47, d: 23, bays: 9, depthBays: 5,
+  bodyH: 9.4, overhang: 2.4, doubleEave: true, style: 'gableHip', roofRise: 11.6,
+  lowRise: 3.6, wrapH: 0.95, upRise: 6.4, plaque: '保和殿', beasts: 7, chishouScale: 1.2,
+  colR: 0.42, doorH: 6.6,
+});
+batch.finish(sc);
+} catch(e) { window.__ERR.push(e.stack); } const buildMs = performance.now() - t0;
+r.render(sc, cam);
+const info = { tris: r.info.render.triangles, calls: r.info.render.calls, buildMs: Math.round(buildMs) };
+document.getElementById('x');
+const hud = document.createElement('div'); hud.id = 'hud';
+hud.textContent = JSON.stringify(info, null, 1); document.body.appendChild(hud);
+window.__INFO = JSON.stringify(info); window.__DONE=1;
+</script>
+</body></html>
+
+
+

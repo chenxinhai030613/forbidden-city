@@ -1,0 +1,60 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;background:#0b0d10}#hud{position:fixed;left:10px;bottom:10px;color:#9fc;font:12px/1.5 monospace;background:rgba(0,0,0,.45);padding:6px;z-index:9}</style></head>
+<body>
+<script>window.__ERR=[];window.addEventListener("error",function(e){window.__ERR.push((e.error&&e.error.stack)||e.message);});</script>
+<script src="../vendor/three.min.js"></script>
+<script src="../src/core.js"></script>
+<script src="../src/arch.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const num = (k, d) => q.has(k) ? parseFloat(q.get(k)) : d;
+const style = q.get('style') || 'hip';
+const dbl = q.get('double') === '1';
+const r = new THREE.WebGLRenderer({ antialias: true });
+r.setSize(innerWidth, innerHeight); r.setPixelRatio(1);
+r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping;
+r.toneMappingExposure = num('exp', 0.95);
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(r.domElement);
+const sc = new THREE.Scene();
+const skyC = new THREE.Color('#b6cfe2'); sc.background = skyC;
+const cam = new THREE.PerspectiveCamera(38, innerWidth/innerHeight, 0.5, 5000);
+const ty = num('ty', 14);
+const fmt = new THREE.Vector3(0, ty, 0);
+const az = num('az', 35) * Math.PI/180, el = num('el', 16) * Math.PI/180, dist = num('dist', 90);
+cam.position.set(Math.sin(az)*Math.cos(el)*dist, ty + Math.sin(el)*dist, Math.cos(az)*Math.cos(el)*dist);
+cam.lookAt(fmt);
+sc.add(new THREE.HemisphereLight(0xd0e2f5, 0x4c4034, num('hemi', 0.6)));
+const sunAz = num('sunaz', 220)*Math.PI/180, sunEl = num('sunel', 30)*Math.PI/180;
+const sun = new THREE.DirectionalLight(0xffe2b8, num('sun', 2.0));
+sun.position.set(Math.sin(sunAz)*800, Math.sin(sunEl)*800, Math.cos(sunAz)*800);
+sun.castShadow = true; sun.shadow.mapSize.set(2048,2048);
+const s2 = 120; Object.assign(sun.shadow.camera, {left:-s2,right:s2,top:s2,bottom:-s2,near:200,far:2000});
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.5;
+sc.add(sun);
+sc.add(new THREE.AmbientLight(0xffe0c0, 0.12));
+const gm = new THREE.Mesh(new THREE.PlaneGeometry(4000,4000), FC.mats.get('ground'));
+gm.rotation.x = -Math.PI/2; gm.receiveShadow = true; sc.add(gm);
+const batch = new FC.Batch();
+const t0 = performance.now(); let info = {};
+try {
+  if (q.get('only') === 'terrace') {
+    FC.arch.terrace({ batch, x:0, z:0, w:num('w',130), d:num('d',128), h:num('h',8.1), tiers:num('tiers',3), y0:0, inset:4.2, stairW:30 });
+  } else {
+    FC.arch.hall({
+      batch, x:0, z:0, baseY:num('baseY',0), plinthH:num('plinth',1.2), w:num('w',60), d:num('d',33),
+      bays:num('bays',11), depthBays:num('dbays',5), bodyH:num('bodyH',10.5),
+      overhang:num('ov',2.7), doubleEave:dbl, style, roofRise:num('rise',12.7),
+      lowRise:num('lowrise',4.2), wrapH:num('wrap',1.1), upRise:num('uprise',7.1),
+      plaque:q.get('plaque') || '太和殿', beasts:num('beasts',9), chishouScale:num('chi',1.6),
+      colR:num('colR',0.46), doorH:num('doorH',7.4), noPlinth:q.get('noplinth')==='1',
+      gableHalfW: q.has('ghw') ? num('ghw') : undefined,
+    });
+  }
+  batch.finish(sc);
+} catch(e) { window.__ERR.push(e.stack); }
+info = { tris:r.info.render.triangles, calls:r.info.render.calls, ms:Math.round(performance.now()-t0), err:window.__ERR };
+r.render(sc, cam);
+const hud = document.createElement('div'); hud.id='hud'; hud.textContent = JSON.stringify(info); document.body.appendChild(hud);
+window.__INFO = JSON.stringify(info);
+</script></body></html>
+

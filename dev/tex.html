@@ -1,0 +1,38 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;background:#111}</style></head>
+<body>
+<script src="../vendor/three.min.js"></script>
+<script src="../src/core.js"></script>
+<script>
+const r = new THREE.WebGLRenderer({antialias:true});
+r.setSize(innerWidth, innerHeight); r.outputEncoding = THREE.sRGBEncoding;
+r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
+r.shadowMap.enabled = true;
+document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x2a2a2e);
+const cam = new THREE.PerspectiveCamera(40, innerWidth/innerHeight, .1, 400);
+cam.position.set(0, 5, 34); cam.lookAt(0, 3, 0);
+const keys = ['tile','tile2','tileEnd','ridge','wall','wallCity','column','marble','ground','ramp','paint','rafter','dougong','door','window','gable','gold','bronze','stone'];
+const W = 3.2, H = 2.6;
+keys.forEach((k, i) => {
+  const cols = 7, col = i % cols, row = Math.floor(i / cols);
+  const x = (col - (cols-1)/2) * (W + .55), y = 2.3 + (1-row) * (H + .6);
+  const g = new THREE.BoxGeometry(W, H, .35);
+  const m = new THREE.Mesh(g, FC.mats.get(k) || FC.mats.plaque(k));
+  m.position.set(x, y, 0); sc.add(m);
+  m.castShadow = m.receiveShadow = true;
+  // label via canvas sprite
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.font = 'bold 40px sans-serif'; cx.textAlign='center'; cx.fillText(k, 128, 46);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), transparent:true, depthTest:false}));
+  sp.position.set(x, y - H/2 - .45, .4); sp.scale.set(2.6, .65, 1); sc.add(sp);
+});
+sc.add(new THREE.HemisphereLight(0xd8e8ff, 0x40342a, 0.55));
+const sun = new THREE.DirectionalLight(0xfff0d8, 1.5); sun.position.set(6, 12, 9); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-30; sun.shadow.camera.right=30; sun.shadow.camera.top=20; sun.shadow.camera.bottom=-20;
+sc.add(sun);
+const fl = new THREE.Mesh(new THREE.PlaneGeometry(80, 40), FC.mats.get('ground'));
+fl.rotation.x = -Math.PI/2; fl.position.y = -1.1; fl.receiveShadow = true; sc.add(fl);
+r.render(sc, cam);
+window.__INFO = JSON.stringify({tris:r.info.render.triangles, calls:r.info.render.calls, keys:keys.length});
+</script></body></html>
+
